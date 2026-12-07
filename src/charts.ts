@@ -1,9 +1,9 @@
 import type { SystemInfo, WidgetSettingValues } from '@edgestation/sdk';
-import { celsius, gigabytes, percent, speed } from './format.ts';
-import type { Vram } from './lhm.ts';
+import { celsius, gigabytes, gigahertz, megahertz, percent, rpm, speed, volts, watts } from './format.ts';
+import { read, type Sensors } from './lhm.ts';
 
-/** A reading of the machine, plus the GPU memory when the metric needs it. */
-export type Reading = SystemInfo & { vram?: Vram | null };
+/** A reading of the machine, plus LibreHardwareMonitor's sensors when the metric needs them. */
+export type Reading = SystemInfo & { lhm?: Sensors | null };
 
 /** One line of the chart. `icon` marks the value of the line if the chart has two lines. */
 interface Series {
@@ -22,7 +22,16 @@ interface Chart {
 	series: Series[];
 	/** The number of programs with the highest load to show over the chart. */
 	top?: number;
+	/** The metric reads LibreHardwareMonitor's sensors. */
+	lhm?: boolean;
+	/** The top of the chart from the latest reading, such as the card's total memory. */
+	maxOf?: (reading: Reading) => number | undefined;
+	/** Added to the label from the latest reading, such as the hottest drive's name. */
+	detail?: (reading: Reading) => string | undefined;
 }
+
+/** The sensors of a reading, or none. */
+const lhm = (r: Reading): Sensors => r.lhm ?? [];
 
 type Period = Exclude<keyof SystemInfo['net'], 'down' | 'up'>;
 
@@ -89,23 +98,156 @@ export function numeric({
 				max: 100,
 				series: [{ read: (r) => r.gpu?.temperature }]
 			};
-		case 'gpuMemory':
+		case 'gpuMemory': {
+			const vram = (r: Reading) => read.vram(lhm(r));
+			const total = (r: Reading) => {
+				const v = vram(r);
+				return v && gigabytes(v.total);
+			};
 			return vramShow === 'percent'
 				? {
 						label: 'GPU memory',
 						short: 'VRAM',
 						format: percent.format,
 						max: 100,
-						series: [{ read: (r) => (r.vram ? (r.vram.used / r.vram.total) * 100 : undefined) }]
+						lhm: true,
+						detail: total,
+						series: [
+							{
+								read: (r) => {
+									const v = vram(r);
+									return v && (v.used / v.total) * 100;
+								}
+							}
+						]
 					}
 				: {
 						label: 'GPU memory',
 						short: 'VRAM',
 						format: gigabytes,
-						// The top of the chart is the card's total memory, once it is known.
 						min: 1024 ** 3,
-						series: [{ read: (r) => r.vram?.used }]
+						lhm: true,
+						// The top of the chart is the card's total memory.
+						maxOf: (r) => vram(r)?.total,
+						detail: total,
+						series: [{ read: (r) => vram(r)?.used }]
 					};
+		}
+		case 'cpuTemp':
+			return {
+				label: 'CPU temperature',
+				short: 'CPU temp',
+				format: celsius.format,
+				max: 100,
+				lhm: true,
+				series: [{ read: (r) => read.cpuTemp(lhm(r)) }]
+			};
+		case 'cpuPower':
+			return {
+				label: 'CPU power',
+				short: 'CPU W',
+				format: watts,
+				min: 50,
+				lhm: true,
+				series: [{ read: (r) => read.cpuPower(lhm(r)) }]
+			};
+		case 'gpuPower':
+			return {
+				label: 'GPU power',
+				short: 'GPU W',
+				format: watts,
+				min: 50,
+				lhm: true,
+				series: [{ read: (r) => read.gpuPower(lhm(r)) }]
+			};
+		case 'totalPower':
+			return {
+				label: 'CPU + GPU power',
+				short: 'Power',
+				format: watts,
+				min: 100,
+				lhm: true,
+				series: [{ read: (r) => read.totalPower(lhm(r)) }]
+			};
+		case 'gpuHotSpot':
+			return {
+				label: 'GPU hot spot · memory',
+				short: 'GPU hot',
+				format: celsius.format,
+				max: 110,
+				lhm: true,
+				series: [
+					{ icon: 'Hot spot', read: (r) => read.gpuHotSpot(lhm(r)) },
+					{ icon: 'Memory', read: (r) => read.gpuMemoryTemp(lhm(r)) }
+				]
+			};
+		case 'cpuClock':
+			return {
+				label: 'CPU clock',
+				short: 'CPU GHz',
+				format: gigahertz,
+				min: 1000,
+				lhm: true,
+				series: [
+					{ icon: 'Avg', read: (r) => read.cpuClocks(lhm(r)).average },
+					{ icon: 'Max', read: (r) => read.cpuClocks(lhm(r)).fastest }
+				]
+			};
+		case 'gpuClock':
+			return {
+				label: 'GPU clock',
+				short: 'GPU MHz',
+				format: megahertz,
+				min: 1000,
+				lhm: true,
+				series: [
+					{ icon: 'Core', read: (r) => read.gpuCoreClock(lhm(r)) },
+					{ icon: 'Memory', read: (r) => read.gpuMemoryClock(lhm(r)) }
+				]
+			};
+		case 'fans':
+			return {
+				label: 'Fan speeds',
+				short: 'Fans',
+				format: rpm,
+				min: 1000,
+				lhm: true,
+				series: [
+					{ icon: 'GPU', read: (r) => read.gpuFan(lhm(r)) },
+					{ icon: 'System', read: (r) => read.systemFan(lhm(r)) }
+				]
+			};
+		case 'coreMax':
+			return {
+				label: 'CPU busiest core · total',
+				short: 'Core max',
+				format: percent.format,
+				max: 100,
+				lhm: true,
+				series: [
+					{ icon: 'Core', read: (r) => read.coreMax(lhm(r)) },
+					{ icon: 'Total', read: (r) => r.cpu.load }
+				]
+			};
+		case 'driveTemp':
+			return {
+				label: 'Drive temperature',
+				short: 'SSD temp',
+				format: celsius.format,
+				max: 90,
+				lhm: true,
+				detail: (r) => read.driveTemp(lhm(r))?.drive,
+				series: [{ read: (r) => read.driveTemp(lhm(r))?.value }]
+			};
+		case 'cpuVoltage':
+			return {
+				label: 'CPU core voltage',
+				short: 'Vcore',
+				format: volts,
+				min: 1.5,
+				lhm: true,
+				series: [{ read: (r) => read.cpuVoltage(lhm(r)) }]
+			};
 		case 'net': {
 			const rate = (r: SystemInfo) => (period === 'now' ? r.net : r.net[period as Period]);
 			const down: Series = { icon: '↓', read: (r) => rate(r).down };

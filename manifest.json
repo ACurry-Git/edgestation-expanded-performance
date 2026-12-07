@@ -1,8 +1,8 @@
 {
 	"$schema": "./node_modules/@edgestation/sdk/manifest.schema.json",
-	"name": "Performance + VRAM",
-	"version": "1.0.0",
-	"description": "EdgeStation's Performance widget plus GPU memory (VRAM) used, read from LibreHardwareMonitor's web server. NVIDIA and AMD.",
+	"name": "Performance (Expanded with Libre HW Monitor)",
+	"version": "1.1.0",
+	"description": "EdgeStation's Performance widget plus 12 sensors from LibreHardwareMonitor: GPU memory, CPU temperature, CPU/GPU/total power, GPU hot spot, CPU and GPU clocks, fan speeds, busiest core, drive temperature and CPU voltage.",
 	"author": "ACurry-Git",
 	"main": "dist/main.js",
 	"icon": "icon.svg",
@@ -27,8 +27,24 @@
 					"label": "CPU load"
 				},
 				{
-					"value": "memory",
-					"label": "Memory usage"
+					"value": "coreMax",
+					"label": "CPU busiest core (LHM)"
+				},
+				{
+					"value": "cpuTemp",
+					"label": "CPU temperature (LHM)"
+				},
+				{
+					"value": "cpuClock",
+					"label": "CPU clock (LHM)"
+				},
+				{
+					"value": "cpuPower",
+					"label": "CPU power (LHM)"
+				},
+				{
+					"value": "cpuVoltage",
+					"label": "CPU core voltage (LHM)"
 				},
 				{
 					"value": "gpuLoad",
@@ -39,8 +55,36 @@
 					"label": "GPU temperature"
 				},
 				{
+					"value": "gpuHotSpot",
+					"label": "GPU hot spot and memory temperature (LHM)"
+				},
+				{
 					"value": "gpuMemory",
-					"label": "GPU memory used"
+					"label": "GPU memory used (LHM)"
+				},
+				{
+					"value": "gpuClock",
+					"label": "GPU clock (LHM)"
+				},
+				{
+					"value": "gpuPower",
+					"label": "GPU power (LHM)"
+				},
+				{
+					"value": "totalPower",
+					"label": "CPU + GPU power (LHM)"
+				},
+				{
+					"value": "fans",
+					"label": "Fan speeds (LHM)"
+				},
+				{
+					"value": "driveTemp",
+					"label": "Drive temperature (LHM)"
+				},
+				{
+					"value": "memory",
+					"label": "Memory usage"
 				},
 				{
 					"value": "net",
@@ -82,7 +126,20 @@
 			"default": "http://localhost:8085/data.json",
 			"placeholder": "http://localhost:8085/data.json",
 			"when": {
-				"metric": "gpuMemory"
+				"metric": [
+					"coreMax",
+					"cpuTemp",
+					"cpuClock",
+					"cpuPower",
+					"cpuVoltage",
+					"gpuHotSpot",
+					"gpuMemory",
+					"gpuClock",
+					"gpuPower",
+					"totalPower",
+					"fans",
+					"driveTemp"
+				]
 			}
 		},
 		{

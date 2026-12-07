@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { ProgramUsage, WidgetApi } from '@edgestation/sdk';
 	import { HISTORY, numeric, type Reading } from './charts.ts';
-	import { gigabytes, percent } from './format.ts';
-	import { fetchVram, type VramError } from './lhm.ts';
+	import { percent } from './format.ts';
+	import { fetchSensors, type LhmError } from './lhm.ts';
 	import LineChart from './LineChart.svelte';
 	import Programs from './Programs.svelte';
 
@@ -13,48 +13,50 @@
 	const { metric } = api.settings;
 	const chart = numeric(api.settings);
 	const ambient = api.surface === 'ambient';
-	const vramMetric = metric === 'gpuMemory';
 	const lhmUrl = String(api.settings.lhmUrl || 'http://localhost:8085/data.json').trim();
 
 	/** Readings after the widget mounted, one each second, newest last. */
 	let readings = $state.raw<Reading[]>([]);
-	let vramError = $state<VramError>(null);
+	let lhmError = $state<LhmError>(null);
 	let programs = $state.raw<ProgramUsage[]>([]);
 	const latest = $derived(readings.at(-1));
 	/** The values of each series, in the same order as `readings`. */
 	const history = $derived(chart?.series.map((s) => readings.map(s.read)) ?? []);
 	const max = $derived(
 		chart?.max ??
-			// GPU memory in GB: the top of the chart is the card's total memory.
-			(vramMetric && latest?.vram
-				? latest.vram.total
-				: Math.max(chart?.min ?? 0, ...history.flat().map((v) => v ?? 0)) * 1.15)
+			(latest && chart?.maxOf?.(latest)) ??
+			Math.max(chart?.min ?? 0, ...history.flat().map((v) => v ?? 0)) * 1.15
 	);
-	/** The label, with the card's total memory for the GPU memory metric. */
-	const label = $derived(
-		vramMetric && latest?.vram
-			? `${chart?.label} · ${gigabytes(latest.vram.total)}`
-			: (chart?.label ?? '')
+	/** The label, with a detail of the latest reading: the card's total memory, the drive's name. */
+	const label = $derived.by(() => {
+		const detail = latest && chart?.detail?.(latest);
+		return detail ? `${chart?.label} · ${detail}` : (chart?.label ?? '');
+	});
+	/** LibreHardwareMonitor answers, but reports none of the metric's sensors on this PC. */
+	const notReported = $derived(
+		!!chart?.lhm && !!latest?.lhm && history.every((h) => h.at(-1) == null)
 	);
 	const hint = $derived(
-		!vramMetric || !latest
+		!chart?.lhm || !latest
 			? ''
-			: vramError === 'unreachable'
+			: lhmError === 'unreachable'
 				? 'Start LibreHardwareMonitor and its web server'
-				: vramError === 'no-gpu'
-					? 'LibreHardwareMonitor reports no GPU memory'
+				: notReported
+					? "This PC's sensors don't report it"
 					: ''
 	);
+	/** The text of a missing value. */
+	const missing = $derived(chart?.lhm && !lhmError ? 'Not reported' : 'Unavailable');
 
 	const refresh = api.guard(async () => {
-		const [reading, top, gpu] = await Promise.all([
+		const [reading, top, sensors] = await Promise.all([
 			api.system(),
 			chart?.top ? api.topPrograms(chart.top) : [],
-			vramMetric ? fetchVram(api, lhmUrl) : undefined
+			chart?.lhm ? fetchSensors(api, lhmUrl) : undefined
 		]);
-		readings = [...readings.slice(1 - HISTORY), { ...reading, vram: gpu?.vram }];
+		readings = [...readings.slice(1 - HISTORY), { ...reading, lhm: sensors?.sensors }];
 		programs = top;
-		vramError = gpu?.error ?? null;
+		lhmError = sensors?.error ?? null;
 	});
 	api.every(1000, refresh);
 	refresh();
@@ -71,10 +73,10 @@
 			{#each chart.series as series, i}
 				{@const value = history[i].at(-1)}
 				<span class="reading s{i}">
-					{#if series.icon}<span class="icon">{series.icon}</span>{/if}<span
+					{#if series.icon}<span class="icon" class:word={series.icon.length > 1}>{series.icon}</span>{/if}<span
 						class="number"
 						class:unavailable={latest && value == null}
-						>{!latest ? '…' : value == null ? 'Unavailable' : chart.format(value)}</span
+						>{!latest ? '…' : value == null ? missing : chart.format(value)}</span
 					>
 				</span>
 			{/each}
@@ -103,10 +105,10 @@
 			{#each chart.series as series, i}
 				{@const value = history[i].at(-1)}
 				<p class="value s{i}">
-					{#if series.icon}<span class="icon">{series.icon}</span>{/if}<span
+					{#if series.icon}<span class="icon" class:word={series.icon.length > 1}>{series.icon}</span>{/if}<span
 						class="number"
 						class:unavailable={latest && value == null}
-						>{!latest ? '…' : value == null ? 'Unavailable' : chart.format(value)}</span
+						>{!latest ? '…' : value == null ? missing : chart.format(value)}</span
 					>
 				</p>
 			{/each}
@@ -182,6 +184,14 @@
 
 	.icon {
 		margin-right: 0.15em;
+	}
+
+	/* A word ("Hot spot", "Avg") names a value more quietly than an arrow. */
+	.icon.word {
+		margin-right: 0.3em;
+		font-size: 0.45em;
+		font-weight: 500;
+		color: var(--muted-foreground);
 	}
 
 	.unavailable {
