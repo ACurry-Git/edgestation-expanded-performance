@@ -40,6 +40,9 @@ only. A metric the PC doesn't report says so.
 2. In LibreHardwareMonitor, turn on **Options → Remote Web Server → Run** (port 8085), and
    **Options → Run On Windows Startup** so it is always there.
 3. Add the widget to a page and choose a metric.
+4. Optionally, pick how often it reads with **Update every** (0.5, 1, 2, 5 or 10 seconds; 1 second
+   by default). The chart always holds the last 60 readings, so a slower rate shows a longer span,
+   for example 5 minutes at 5 seconds.
 
 The widget only connects to `http://localhost:8085/data.json` on your own PC (you can change the
 address in its settings). If Windows Firewall asks about LibreHardwareMonitor, you can cancel:
