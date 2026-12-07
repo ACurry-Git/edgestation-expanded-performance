@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { ProgramUsage, WidgetApi } from '@edgestation/sdk';
-	import { HISTORY, numeric, type Reading } from './charts.ts';
+	import { HISTORY, numeric, pollInterval, type Reading } from './charts.ts';
 	import { percent } from './format.ts';
 	import { fetchSensors, type LhmError } from './lhm.ts';
 	import LineChart from './LineChart.svelte';
@@ -14,8 +14,10 @@
 	const chart = numeric(api.settings);
 	const ambient = api.surface === 'ambient';
 	const lhmUrl = String(api.settings.lhmUrl || 'http://localhost:8085/data.json').trim();
+	/** Milliseconds between readings, from the "Update every" setting. 1 second if unset or invalid. */
+	const pollMs = pollInterval(api.settings.pollRate);
 
-	/** Readings after the widget mounted, one each second, newest last. */
+	/** Readings after the widget mounted, one each `pollMs`, newest last. */
 	let readings = $state.raw<Reading[]>([]);
 	let lhmError = $state<LhmError>(null);
 	let programs = $state.raw<ProgramUsage[]>([]);
@@ -48,7 +50,18 @@
 	/** The text of a missing value. */
 	const missing = $derived(chart?.lhm && !lhmError ? 'Not reported' : 'Unavailable');
 
+	/** A read in progress. A slow read (LibreHardwareMonitor can take up to 900 ms) skips the next tick. */
+	let busy = false;
 	const refresh = api.guard(async () => {
+		if (busy) return;
+		busy = true;
+		try {
+			await poll();
+		} finally {
+			busy = false;
+		}
+	});
+	async function poll() {
 		const [reading, top, sensors] = await Promise.all([
 			api.system(),
 			chart?.top ? api.topPrograms(chart.top) : [],
@@ -57,8 +70,8 @@
 		readings = [...readings.slice(1 - HISTORY), { ...reading, lhm: sensors?.sensors }];
 		programs = top;
 		lhmError = sensors?.error ?? null;
-	});
-	api.every(1000, refresh);
+	}
+	api.every(pollMs, refresh);
 	refresh();
 </script>
 

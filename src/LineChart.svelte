@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	import { HISTORY } from './charts.ts';
 
-	/** The SVG path of `values` (one each second, newest last) on a 0..HISTORY-1 × 0..100 box. */
+	/** The SVG path of `values` (one each poll, newest last) on a 0..HISTORY-1 × 0..100 box. */
 	function linePath(values: (number | undefined)[], max: number) {
 		const offset = HISTORY - values.length;
 		return values

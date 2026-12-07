@@ -35,8 +35,17 @@ const lhm = (r: Reading): Sensors => r.lhm ?? [];
 
 type Period = Exclude<keyof SystemInfo['net'], 'down' | 'up'>;
 
-/** The width of the chart in readings, one each second. */
+/** The width of the chart in readings, one each poll (1 minute at the default 1 second). */
 export const HISTORY = 60;
+
+/** The choices of the "Update every" setting, in milliseconds. */
+export const POLL_RATES = [500, 1000, 2000, 5000, 10000];
+
+/** The milliseconds between readings of a `pollRate` setting. 1 second if it is not a choice. */
+export function pollInterval(value: unknown): number {
+	const ms = Number(value);
+	return POLL_RATES.includes(ms) ? ms : 1000;
+}
 
 const PERIODS: Record<string, string> = {
 	now: '',
