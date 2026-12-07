@@ -1,0 +1,167 @@
+{
+	"$schema": "./node_modules/@edgestation/sdk/manifest.schema.json",
+	"name": "Performance + VRAM",
+	"version": "1.0.0",
+	"description": "EdgeStation's Performance widget plus GPU memory (VRAM) used, read from LibreHardwareMonitor's web server. NVIDIA and AMD.",
+	"author": "ACurry-Git",
+	"main": "dist/main.js",
+	"icon": "icon.svg",
+	"size": {
+		"w": 1,
+		"h": 1
+	},
+	"ambient": true,
+	"permissions": [
+		"system",
+		"fetch"
+	],
+	"settings": [
+		{
+			"key": "metric",
+			"label": "Metric",
+			"type": "select",
+			"default": "gpuMemory",
+			"options": [
+				{
+					"value": "cpuLoad",
+					"label": "CPU load"
+				},
+				{
+					"value": "memory",
+					"label": "Memory usage"
+				},
+				{
+					"value": "gpuLoad",
+					"label": "GPU load"
+				},
+				{
+					"value": "gpuTemp",
+					"label": "GPU temperature"
+				},
+				{
+					"value": "gpuMemory",
+					"label": "GPU memory used"
+				},
+				{
+					"value": "net",
+					"label": "Internet usage"
+				},
+				{
+					"value": "wifi",
+					"label": "Wi-Fi network"
+				},
+				{
+					"value": "hostname",
+					"label": "Machine name"
+				}
+			]
+		},
+		{
+			"key": "vramShow",
+			"label": "Show as",
+			"type": "select",
+			"default": "gb",
+			"options": [
+				{
+					"value": "gb",
+					"label": "Gigabytes"
+				},
+				{
+					"value": "percent",
+					"label": "Percent of total"
+				}
+			],
+			"when": {
+				"metric": "gpuMemory"
+			}
+		},
+		{
+			"key": "lhmUrl",
+			"label": "LibreHardwareMonitor address",
+			"type": "text",
+			"default": "http://localhost:8085/data.json",
+			"placeholder": "http://localhost:8085/data.json",
+			"when": {
+				"metric": "gpuMemory"
+			}
+		},
+		{
+			"key": "top",
+			"label": "Top programs",
+			"type": "select",
+			"default": "0",
+			"options": [
+				{
+					"value": "0",
+					"label": "Off"
+				},
+				{
+					"value": "1",
+					"label": "Top 1"
+				},
+				{
+					"value": "2",
+					"label": "Top 2"
+				},
+				{
+					"value": "3",
+					"label": "Top 3"
+				}
+			],
+			"when": {
+				"metric": "cpuLoad"
+			}
+		},
+		{
+			"key": "direction",
+			"label": "Direction",
+			"type": "select",
+			"default": "both",
+			"options": [
+				{
+					"value": "down",
+					"label": "Download"
+				},
+				{
+					"value": "up",
+					"label": "Upload"
+				},
+				{
+					"value": "both",
+					"label": "Download and upload"
+				}
+			],
+			"when": {
+				"metric": "net"
+			}
+		},
+		{
+			"key": "period",
+			"label": "Show",
+			"type": "select",
+			"default": "now",
+			"options": [
+				{
+					"value": "now",
+					"label": "Instant"
+				},
+				{
+					"value": "avg1m",
+					"label": "Average over 1 min"
+				},
+				{
+					"value": "avg5m",
+					"label": "Average over 5 min"
+				},
+				{
+					"value": "avg15m",
+					"label": "Average over 15 min"
+				}
+			],
+			"when": {
+				"metric": "net"
+			}
+		}
+	],
+	"minAppVersion": "0.12.0"
+}
